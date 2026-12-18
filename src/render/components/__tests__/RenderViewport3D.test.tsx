@@ -1727,6 +1727,31 @@ describe('RenderViewport3D mouse input', () => {
     expect(onContextMenu.mock.calls[2][4]).toBe(true);
   });
 
+  it('routes macOS Firefox ctrl+left-click (button:2 buttons:1) as a left click, not a context menu', () => {
+    const onVoidClick = vi.fn(() => true);
+    const onContextMenu = vi.fn();
+    render(
+      <RenderViewport3D
+        simulationState={makeSimulationState()}
+        onTileClick={vi.fn()}
+        showCoordinates={false}
+        renderer={makeRenderer()}
+        sceneBuilder={makeSceneBuilder()}
+        onVoidClick={onVoidClick}
+        onContextMenu={onContextMenu}
+      />,
+    );
+    const canvas = screen.getByLabelText('3D Game Grid');
+    stubCanvasRect(canvas);
+
+    // macOS Firefox reports ctrl+left-click as button:2, but buttons:1 reveals the physical left
+    // button. It should be routed as a left click with ctrlKey, not open the context menu.
+    fireEvent.mouseDown(canvas, { button: 2, buttons: 1, clientX: 100, clientY: 100, ctrlKey: true });
+
+    expect(onContextMenu).not.toHaveBeenCalled();
+    expect(onVoidClick).toHaveBeenCalledWith({ x: 100, y: 100 }, true);
+  });
+
   it('starts middle-mouse camera rotation when the press lands off-canvas (over UI)', () => {
     const onCameraChange = vi.fn();
     const projection3D = makeProjection3D();

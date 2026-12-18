@@ -2346,14 +2346,18 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
       if (isWatchInputGated()) return;
+      // macOS Firefox reports ctrl+left-click as button:2, but the `buttons` bitmask reflects the
+      // physical button: 1 = left, 2 = right. Use it to recover the true button so ctrl+left-click
+      // is routed as a left click instead of triggering the right-click context menu.
+      const physicalButton = e.button === 2 && (e.buttons & 2) === 0 ? 0 : e.button;
       // A blocking interface takes the press: no walk, attack, click cross or menu. The view behind it has no menu entries, so a right press can only turn the camera, as it does over a view without any.
-      if (sceneInputBlockedRef.current && e.button === 0) return;
-      if (sceneInputBlockedRef.current && e.button === 2) {
+      if (sceneInputBlockedRef.current && physicalButton === 0) return;
+      if (sceneInputBlockedRef.current && physicalButton === 2) {
         if (!e.altKey && rightClickMovesCameraRef.current) startRightDrag(e.clientX, e.clientY);
         return;
       }
 
-      if (e.button === 0) {
+      if (physicalButton === 0) {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const { x, y } = toElementLocalPoint(canvas, e.clientX, e.clientY);
@@ -2371,12 +2375,11 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
             triggerClickAnim(e.clientX, e.clientY, clickType);
           }
         }
-      } else if (e.button === 2) {
+      } else if (physicalButton === 2) {
         if (e.altKey) return;
         // Firefox reserves Shift+right-click for its own native menu (the contextmenu
         // event never fires), so Ctrl+right-click is offered as an equivalent trigger
-        // for the shift-gated extras (tile markers / NPC highlights). Gated on button 2,
-        // so macOS ctrl+left-click (button 0) is unaffected.
+        // for the shift-gated extras (tile markers / NPC highlights).
         const ownership = requestContextMenu(e.clientX, e.clientY, e.shiftKey || e.ctrlKey);
         switch (ownership.kind) {
           case 'camera-drag':
