@@ -99,6 +99,7 @@ const MAX_3D_DEVICE_PIXEL_RATIO = 2;
 const FOLLOW_RETAIN = 15 / 16; // fraction of gap retained per OSRS frame
 const FOLLOW_SNAP_TILES = 500 / 128; // ~3.9 tiles
 
+const LEFT_MOUSE_BUTTON_MASK = 1;
 const MIDDLE_MOUSE_BUTTON_MASK = 4;
 const RIGHT_MOUSE_BUTTON_MASK = 2;
 /**
@@ -2346,11 +2347,15 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
       if (isWatchInputGated()) return;
-      // macOS Firefox reports ctrl+left-click as button:2, but the `buttons` bitmask reflects the
-      // physical button: 1 = left, 2 = right. Use it to recover the true button so ctrl+left-click
-      // is routed as a left click instead of triggering the right-click context menu. Only with
-      // Ctrl held, so a right press from a source that leaves `buttons` empty still opens the menu.
-      const physicalButton = e.button === 2 && e.ctrlKey && (e.buttons & 2) === 0 ? 0 : e.button;
+      // macOS Firefox reports Ctrl+left-click as button 2 with only the left bit set in `buttons`
+      // (Mozilla bug 1837973); Chrome and Safari already report button 0. Treat it as the left press
+      // it is, ignoring other held buttons such as a middle drag.
+      const physicalButton =
+        e.button === 2 &&
+        e.ctrlKey &&
+        (e.buttons & (LEFT_MOUSE_BUTTON_MASK | RIGHT_MOUSE_BUTTON_MASK)) === LEFT_MOUSE_BUTTON_MASK
+          ? 0
+          : e.button;
       // A blocking interface takes the press: no walk, attack, click cross or menu. The view behind it has no menu entries, so a right press can only turn the camera, as it does over a view without any.
       if (sceneInputBlockedRef.current && physicalButton === 0) return;
       if (sceneInputBlockedRef.current && physicalButton === 2) {

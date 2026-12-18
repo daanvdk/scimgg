@@ -1727,7 +1727,17 @@ describe('RenderViewport3D mouse input', () => {
     expect(onContextMenu.mock.calls[2][4]).toBe(true);
   });
 
-  it('routes macOS Firefox ctrl+left-click (button:2 buttons:1) as a left click, not a context menu', () => {
+  // macOS Firefox reports Ctrl+left-click as button 2 with only the left bit set in `buttons`
+  // (Mozilla bug 1837973); Chrome and Safari report button 0. Either way it walks, and the native
+  // contextmenu that follows opens no game menu.
+  it.each([
+    ['Chrome/Safari Ctrl+left-click', 'left', { button: 0, buttons: 1, ctrlKey: true }],
+    ['macOS Firefox Ctrl+left-click', 'left', { button: 2, buttons: 1, ctrlKey: true }],
+    ['macOS Firefox Ctrl+left-click during a middle drag', 'left', { button: 2, buttons: 5, ctrlKey: true }],
+    ['Ctrl+right-click with left held', 'menu', { button: 2, buttons: 3, ctrlKey: true }],
+    ['Ctrl+right-click with an empty buttons mask', 'menu', { button: 2, buttons: 0, ctrlKey: true }],
+    ['a right press reporting only left, without Ctrl', 'menu', { button: 2, buttons: 1, ctrlKey: false }],
+  ] as const)('routes %s as a %s press', (_label, expected, press) => {
     const onVoidClick = vi.fn(() => true);
     const onContextMenu = vi.fn();
     render(
@@ -1744,17 +1754,18 @@ describe('RenderViewport3D mouse input', () => {
     const canvas = screen.getByLabelText('3D Game Grid');
     stubCanvasRect(canvas);
 
-    // macOS Firefox reports ctrl+left-click as button:2, but buttons:1 reveals the physical left
-    // button. It should be routed as a left click with ctrlKey, not open the context menu.
-    fireEvent.mouseDown(canvas, { button: 2, buttons: 1, clientX: 100, clientY: 100, ctrlKey: true });
+    fireEvent.mouseDown(canvas, { ...press, clientX: 100, clientY: 100 });
+    fireEvent.contextMenu(canvas, { clientX: 100, clientY: 100 });
 
-    expect(onContextMenu).not.toHaveBeenCalled();
-    expect(onVoidClick).toHaveBeenCalledWith({ x: 100, y: 100 }, true);
-
-    // Without Ctrl, a right press that reports no buttons is still a right press.
-    fireEvent.mouseDown(canvas, { button: 2, buttons: 0, clientX: 100, clientY: 100 });
-    expect(onContextMenu).toHaveBeenCalledTimes(1);
-    expect(onVoidClick).toHaveBeenCalledTimes(1);
+    if (expected === 'left') {
+      expect(onVoidClick).toHaveBeenCalledExactlyOnceWith({ x: 100, y: 100 }, true);
+      expect(onContextMenu).not.toHaveBeenCalled();
+    } else {
+      expect(onVoidClick).not.toHaveBeenCalled();
+      expect(onContextMenu).toHaveBeenCalledTimes(1);
+      // 5th argument (index 4) is the extras flag; Ctrl stands in for Shift.
+      expect(onContextMenu.mock.calls[0][4]).toBe(press.ctrlKey);
+    }
   });
 
   it('starts middle-mouse camera rotation when the press lands off-canvas (over UI)', () => {
