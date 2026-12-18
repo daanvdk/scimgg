@@ -1750,6 +1750,11 @@ describe('RenderViewport3D mouse input', () => {
 
     expect(onContextMenu).not.toHaveBeenCalled();
     expect(onVoidClick).toHaveBeenCalledWith({ x: 100, y: 100 }, true);
+
+    // Without Ctrl, a right press that reports no buttons is still a right press.
+    fireEvent.mouseDown(canvas, { button: 2, buttons: 0, clientX: 100, clientY: 100 });
+    expect(onContextMenu).toHaveBeenCalledTimes(1);
+    expect(onVoidClick).toHaveBeenCalledTimes(1);
   });
 
   it('starts middle-mouse camera rotation when the press lands off-canvas (over UI)', () => {
